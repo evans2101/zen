@@ -7,14 +7,14 @@ const pathGuide = g => '/panduan/' + g.slug;
 const list = items => ({'@type':'ItemList', itemListElement:items.map(([url,name],i)=>({'@type':'ListItem',position:i+1,url,name}))});
 export const partnerPaths = {reseller:'/join-reseller-hijab',dropshipper:'/join-dropshipper-hijab'};
 const homeTitle = 'ALAN — Katalog Hijab & Jilbab Indonesia';
-const homeDescription = 'Kenali ALAN, brand hijab Indonesia. Jelajahi segi empat, pashmina, hijab instan dan olahraga, serta program reseller dan dropshipper hijab.';
+const homeDescription = 'Jelajahi katalog hijab ALAN, dari pashmina, voal segi empat, bergo hingga khimar. Temukan panduan bahan, styling busana muslim, serta program kemitraan.';
 const button = (label, href, cls='') => `<a class="button ${cls}" href="${href}">${label}<span aria-hidden="true">↗</span></a>`;
 const arrow = (label, href) => `<a class="text-link" href="${href}">${label}<span aria-hidden="true">↗</span></a>`;
 const logo = `<img src="/logo.svg" width="91" height="30" alt="ALAN">`;
-const nav = `<a href="/katalog">Koleksi</a><a href="/panduan">Panduan</a><a href="${partnerPaths.reseller}">Reseller</a><a href="${partnerPaths.dropshipper}">Dropshipper</a>`;
+const nav = `<a href="/katalog">Koleksi</a><a href="/model-hijab">Model</a><a href="/bahan-hijab">Bahan</a><a href="/panduan">Panduan</a><a href="${partnerPaths.reseller}">Reseller</a><a href="${partnerPaths.dropshipper}">Dropshipper</a>`;
 
-export function layout(page, origin) {
-  const {title, description, body, path, crumbs=[], image='/images/hero.webp', schema=[], noindex=false} = page;
+export function layout(page, origin, liveReload=false) {
+  const {title, description, body, path, crumbs=[], image='/images/editorial.webp', schema=[], noindex=false} = page;
   const abs = url => origin ? new URL(url, origin).href : url;
   const canonical = origin && !noindex ? abs(path) : null;
   const graph = [
@@ -34,55 +34,87 @@ ${canonical?`<script type="application/ld+json">${json({'@context':'https://sche
 <main id="konten">${crumbs.length?`<nav class="crumb wrap" aria-label="Breadcrumb"><a href="/">Beranda</a>${crumbs.map(([url,name],i)=>`<span aria-hidden="true">/</span>${i===crumbs.length-1?`<span aria-current="page">${esc(name)}</span>`:`<a href="${url}">${esc(name)}</a>`}`).join('')}</nav>`:''}${body}</main>
 <footer><div class="wrap foot"><div><a class="brand" href="/">
 
-${logo}</a><p>Hijab untuk berbagai cara berpakaian.</p></div><nav aria-label="Koleksi dan panduan"><strong>ALAN</strong>${nav}</nav><nav aria-label="Informasi"><strong>Informasi</strong><a href="/tentang">Tentang ALAN</a><a href="/privasi">Privasi pendaftaran</a></nav></div><div class="wrap footline"><span>© ALAN</span><span>Indonesia</span></div></footer></body></html>`;
+${logo}</a><p>Hijab untuk berbagai cara berpakaian.</p></div><nav aria-label="Koleksi dan panduan"><strong>ALAN</strong>${nav}</nav><nav aria-label="Informasi"><strong>Informasi</strong><a href="/tentang">Tentang ALAN</a><a href="/privasi">Privasi pendaftaran</a></nav></div><div class="wrap footline"><span>© ALAN</span><span>Indonesia</span></div></footer>${liveReload?'<script src="/dev-live.js" defer></script>':''}</body></html>`;
+}
+
+function productVisual(p, eager=false) {
+  return p.image
+    ? `<img src="/images/${p.image}.webp" alt="${esc(p.type+' '+p.fabric+' '+p.color+' — ilustrasi '+p.name)}" width="512" height="512" ${eager?'fetchpriority="high"':'loading="lazy" decoding="async"'}>`
+    : `<div class="color-study" style="--swatch:${p.swatch}"><span>Studi warna · ${p.color}</span></div>`;
 }
 
 function card(p) {
-  return `<article class="product"><a href="${pathProduct(p)}"><div class="product-image"><img src="/images/${p.image}.webp" alt="${esc(p.type+' '+p.fabric+' '+p.color+' — ilustrasi '+p.name)}" width="512" height="512" loading="lazy" decoding="async"></div><div class="product-meta"><span>${p.type} / ${p.fabric}</span><span aria-hidden="true">↗</span></div><h3>${p.name}</h3></a><p><span class="swatch" style="--swatch:${p.swatch}"></span>${p.color}</p></article>`;
+  return `<article class="product"><a href="${pathProduct(p)}"><div class="product-image">${productVisual(p)}</div><div class="product-meta"><span>${p.type} / ${p.fabric}</span><span aria-hidden="true">↗</span></div><h3>${p.name}</h3></a><p><span class="swatch" style="--swatch:${p.swatch}"></span>${p.color}</p></article>`;
 }
 const grid = (items, cls='') => `<div class="product-grid ${cls}">${items.map(card).join('')}</div>`;
 const sectionHead = (label, title, link='') => `<div class="section-head"><div><p class="eyebrow">${label}</p><h2>${title}</h2></div>${link}</div>`;
 const intro = (label,title,description) => `<div class="intro"><p class="eyebrow">${label}</p><h1>${title}</h1><p>${description}</p></div>`;
 const landing = c => '/' + c.slug;
-const materialLinks = () => `<div class="chips" aria-label="Koleksi berdasarkan bahan">${materials.map(m=>`<a href="${landing(m)}">${m.title}</a>`).join('')}</div>`;
-const collectionLinks = () => `<div class="chips">${collections.map(c=>`<a href="${landing(c)}">${c.title}</a>`).join('')}</div>`;
+const quickLinks = (items, path, label) => `<div class="chips" aria-label="${label}">${items.slice(0,6).map(c=>`<a href="${landing(c)}">${c.fabric||c.type}</a>`).join('')}<a class="chip-end" href="${path}">${label} ↗</a></div>`;
+const materialLinks = () => quickLinks(materials,'/bahan-hijab','Semua bahan');
+const collectionLinks = () => quickLinks(collections,'/model-hijab','Semua model');
 const guideCards = () => `<div class="guide-grid">${guides.map(g=>`<article><h3><a href="${pathGuide(g)}">${g.title} <span aria-hidden="true">↗</span></a></h3><p>${g.description}</p></article>`).join('')}</div>`;
 const partners = () => `<section class="partner-band"><div class="wrap band-grid"><div><p class="eyebrow">Kemitraan ALAN</p><h2>Tumbuh bersama ALAN.</h2></div><div><p>Ingin mulai jualan hijab? Pilih jalur yang sesuai dengan cara kamu mengelola stok dan pesanan.</p><div class="actions">${button('Jadi reseller',partnerPaths.reseller,'light')}${button('Jadi dropshipper',partnerPaths.dropshipper,'outline-light')}</div></div></div></section>`;
 
 export function home() {
+  const featured = ['suri','safa','amara','luna'].map(image=>products.find(p=>p.image===image));
   return {title:homeTitle,description:homeDescription,path:'/',body:`
-<section class="wrap hero"><div class="hero-copy"><p class="eyebrow"><span></span> Label hijab Indonesia</p><h1>Hijab untuk<br>setiap <em>gaya.</em></h1><p>Dari voal yang ringan hingga satin yang jatuh lembut. Temukan model dan bahan hijab yang sesuai dengan caramu berpakaian.</p><div class="actions">${button('Jelajahi koleksi','/katalog')} ${arrow('Kemitraan ALAN','#kemitraan')}</div></div>
-<div class="hero-media"><picture><source media="(max-width: 700px)" srcset="/images/hero-small.webp"><img src="/images/hero.webp" width="1200" height="800" alt="Dua perempuan mengenakan hijab warna gelap dan gading dalam visual editorial ALAN" fetchpriority="high"></picture><span>ALAN / Koleksi hijab</span></div></section>
-<div class="category-strip wrap"><p class="eyebrow">Cari berdasarkan model</p>${collectionLinks()}</div>
-<section class="wrap section">${sectionHead('Koleksi ALAN','Temukan hijabmu.',arrow('Lihat semua koleksi','/katalog'))}${grid(products.slice(0,3))}<div class="material-row"><p class="eyebrow">Cari berdasarkan bahan</p>${materialLinks()}</div></section>
+<section class="hero"><div class="hero-media"><picture><source media="(max-width: 700px)" srcset="/images/editorial-small.webp"><img src="/images/editorial.webp" width="1360" height="907" alt="Perempuan mengenakan hijab burgundy dengan lipatan lembut dalam editorial ALAN" fetchpriority="high"></picture></div>
+<div class="wrap hero-inner"><div class="hero-copy"><p class="eyebrow">Label hijab Indonesia</p><h1>Keanggunan<br>dalam <em>lipatan.</em></h1><p>Temukan hijab dari tekstur yang kamu sukai dan bentuk yang terasa paling kamu.</p><div class="actions">${button('Jelajahi koleksi','/katalog','light')} ${arrow('Kenali bahan','#bahan')}</div></div></div></section>
+<div class="category-strip wrap"><p class="eyebrow">Jelajahi siluet</p>${collectionLinks()}</div>
+<section class="wrap section">${sectionHead('Pilihan ALAN','Koleksi Pilihan',arrow('Lihat seluruh katalog','/katalog'))}${grid(featured,'featured')}</section>
+<section class="wrap section fabric-feature" id="bahan"><div class="fabric-photo"><img src="/images/rina.webp" alt="Detail lipatan hijab pashmina crinkle warna terakota" width="512" height="512" loading="lazy"></div><div class="fabric-copy"><p class="eyebrow">Panduan kain</p><h2>Karakter dalam tiap serat.</h2><p>Bandingkan jatuh, kilau, dan tekstur dari voal hingga sutra sebelum memilih hijab.</p>${materialLinks()}</div></section>
 <div id="kemitraan">${partners()}</div>
-<section class="wrap section">${sectionHead('Panduan ALAN','Kenali model dan kainnya.',arrow('Semua panduan','/panduan'))}${guideCards()}</section>`};
+<section class="wrap section">${sectionHead('Panduan ALAN','Cara Menata dan Merawat Hijab',arrow('Baca semua panduan','/panduan'))}${guideCards()}</section>`};
+}
+
+export function directory(kind) {
+  const isFabric=kind==='bahan';
+  const options=isFabric?materials:collections;
+  const path=isFabric?'/bahan-hijab':'/model-hijab';
+  const title=isFabric?'Bahan & Tekstur Hijab':'Model Hijab';
+  const description=isFabric?'Bandingkan pilihan bahan hijab, dari voal, jersey, dan satin hingga sutra, modal, dan lyocell.':'Jelajahi siluet hijab dari segi empat, pashmina, bergo, dan khimar hingga hijab aktif dan ciput.';
+  return {title:title+' | ALAN',description,path,crumbs:[['/katalog','Katalog'],[path,title]],schema:[list(options.map(option=>[landing(option),option.title]))],body:`<section class="wrap section top">${intro('Eksplorasi Koleksi',title,description)}
+<div class="directory-grid">${options.map(option=>`<article><h2><a href="${landing(option)}">${option.fabric||option.type}<span aria-hidden="true">↗</span></a></h2><p>${option.description}</p></article>`).join('')}</div></section>`};
 }
 
 export function catalog(query) {
   const q=(query.get('q') || '').trim().slice(0,80), type=query.get('model') || '', fabric=query.get('bahan') || '';
-  const models=[...new Set(products.map(p=>p.type))], fabrics=[...new Set(products.map(p=>p.fabric))];
+  const models=collections.map(c=>c.type), fabrics=materials.map(m=>m.fabric);
   const terms=q.toLowerCase().split(/\s+/).filter(Boolean);
-  const items=products.filter(p=>(!type||p.type===type)&&(!fabric||p.fabric===fabric)&&terms.every(term=>`hijab jilbab ${p.name} ${p.type} ${p.fabric} ${p.color} ${p.note}`.toLowerCase().includes(term)));
-  const select=(key,label,values,selected)=>`<label>${label}<select name="${key}"><option value="">Semua</option>${values.map(v=>`<option${v===selected?' selected':''}>${v}</option>`).join('')}</select></label>`;
-  return {title:'Katalog Hijab & Jilbab | ALAN',description:'Lihat katalog hijab ALAN. Cari model segi empat, pashmina, instan dan sport berdasarkan bahan seperti voal, ceruty, jersey dan satin.',path:'/katalog',crumbs:[['/katalog','Katalog']],schema:[list(items.map(p=>[pathProduct(p),p.name]))],body:`<section class="wrap section top">${intro('Koleksi ALAN','Katalog Hijab','Pilih model, bahan, atau warna yang kamu cari.')}${collectionLinks()}
+  const items=products.filter(p=>(!type||p.type===type)&&(!fabric||p.fabric===fabric)&&terms.every(term=>`hijab jilbab kerudung ${p.name} ${p.type} ${p.fabric} ${p.color} ${p.note}`.toLowerCase().includes(term)));
+  const select=(key,label,values,selected)=>`<label>${label}<select name="${key}"><option value="">Semua</option>${values.map(v=>`<option value="${esc(v)}"${v===selected?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+  const perPage=12, last=Math.max(1,Math.ceil(items.length/perPage));
+  const page=Math.max(1,Math.min(last,Number.parseInt(query.get('halaman'),10)||1));
+  const visible=items.slice((page-1)*perPage,page*perPage);
+  const filtered=Boolean(q||type||fabric);
+  const queryFor=number=>{
+    const params=new URLSearchParams();
+    if(q) params.set('q',q);
+    if(type) params.set('model',type);
+    if(fabric) params.set('bahan',fabric);
+    if(number!==1) params.set('halaman',String(number));
+    return '/katalog'+(params.size?'?'+params.toString():'');
+  };
+  const pagination=last>1?`<nav class="pagination" aria-label="Halaman katalog">${Array.from({length:last},(_,i)=>i+1).map(n=>`<a href="${esc(queryFor(n))}" aria-label="Halaman ${n}"${n===page?' aria-current="page"':''}>${n}</a>`).join('')}</nav>`:'';
+  return {title:'Katalog Hijab & Jilbab | ALAN'+(page>1?' — Halaman '+page:''),description:'Jelajahi hijab ALAN berdasarkan model dan bahan, dari pashmina dan voal hingga khimar, bergo, dan hijab olahraga.',path:filtered?'/katalog':queryFor(page),noindex:filtered,crumbs:[['/katalog','Katalog']],schema:[list(visible.map(p=>[pathProduct(p),p.name]))],body:`<section class="wrap section top">${intro('Koleksi ALAN','Katalog Hijab','Pilih model, bahan, atau warna yang kamu cari.')}${collectionLinks()}
 <form class="filters" id="filter" action="/katalog" role="search"><label>Cari hijab<input name="q" value="${esc(q)}" type="search" placeholder="Contoh: voal kakao" maxlength="80"></label>${select('model','Model',models,type)}${select('bahan','Bahan',fabrics,fabric)}<button class="button">Tampilkan <span aria-hidden="true">→</span></button></form>
-<div class="count"><span>${items.length} produk dalam katalog konsep</span>${q||type||fabric?'<a href="/katalog#filter">Reset filter</a>':''}</div>
-${items.length?grid(items):'<p class="empty">Belum ada hasil untuk pilihanmu. Coba kata kunci atau bahan lain.</p>'}<div class="material-row"><p class="eyebrow">Cari berdasarkan bahan</p>${materialLinks()}</div></section>`};
+<div class="count"><span>${items.length} produk dalam katalog konsep</span>${filtered?'<a href="/katalog#filter">Reset filter</a>':''}</div>
+${visible.length?grid(visible):'<p class="empty">Belum ada hasil untuk pilihanmu. Coba kata kunci atau bahan lain.</p>'}${pagination}<div class="material-row"><p class="eyebrow">Cari berdasarkan bahan</p>${materialLinks()}</div></section>`};
 }
 
 export function collection(c) {
   const path=landing(c), items=products.filter(p=>c.fabric ? p.fabric===c.fabric : p.type===c.type);
-  return {title:c.title+' | Koleksi ALAN',description:c.description,path,crumbs:[['/katalog','Katalog'],[path,c.title]],schema:[list(items.map(p=>[pathProduct(p),p.name]))],body:`<section class="wrap section top">${intro(c.fabric?'Bahan hijab':'Model hijab',c.title,c.description)}${grid(items)}<div class="reading tip"><h2>${c.fabric?'Karakter dan cara menata kain':'Cara memakai'}</h2><p>${c.tip}</p>${arrow('Baca panduan hijab','/panduan')}</div></section>`};
+  return {title:c.title+' | Koleksi ALAN',description:c.description,path,crumbs:[['/katalog','Katalog'],c.fabric?['/bahan-hijab','Bahan hijab']:['/model-hijab','Model hijab'],[path,c.title]],schema:[list(items.map(p=>[pathProduct(p),p.name]))],body:`<section class="wrap section top">${intro(c.fabric?'Bahan hijab':'Model hijab',c.title,c.description)}${items.length?grid(items):'<p class="empty">Koleksi untuk pilihan ini masih dikembangkan.</p>'}<div class="reading tip"><h2>${c.fabric?'Karakter dan cara menata kain':'Cara memakai'}</h2><p>${c.tip}</p>${arrow('Baca panduan hijab','/panduan')}</div></section>`};
 }
 
 export function product(p) {
   const path=pathProduct(p), c=collections.find(x=>x.type===p.type);
-  return {title:`${p.name} — Hijab ${p.type} ${p.fabric} | ALAN`,description:p.note,path,image:`/images/${p.image}.webp`,crumbs:[['/katalog','Katalog'],[landing(c),c.title],[path,p.name]],body:`<section class="wrap section top detail"><div><img src="/images/${p.image}.webp" width="512" height="512" alt="${p.name} warna ${p.color}, visual konsep" fetchpriority="high"></div><div>
+  return {title:`${p.name} — Hijab ${p.type} ${p.fabric} | ALAN`,description:p.note,path,image:p.image?`/images/${p.image}.webp`:undefined,crumbs:[['/katalog','Katalog'],[landing(c),c.title],[path,p.name]],body:`<section class="wrap section top detail"><div class="detail-visual">${productVisual(p,true)}</div><div>
 ${intro(`${p.type} / ${p.fabric}`,p.name,p.note)}
 <dl><div><dt>Bahan</dt><dd>${p.fabric}</dd></div><div><dt>Warna</dt><dd><span class="swatch" style="--swatch:${p.swatch}"></span>${p.color}</dd></div><div><dt>Ukuran konsep</dt><dd>${p.size}</dd></div></dl>
-<details><summary>Perawatan kain</summary><p>${p.care}</p></details><p class="muted">Produk dan foto merupakan konsep. Detail produksi, harga, dan stok belum diumumkan.</p>${arrow('Kembali ke katalog','/katalog')}</div></section>
-<section class="wrap section">${sectionHead('Katalog ALAN','Model lain dari ALAN')}${grid(products.filter(item=>item!==p).slice(0,3))}</section>`};
+<details><summary>Perawatan kain</summary><p>${p.care}</p></details><p class="muted">Spesifikasi dan visual masih berupa konsep. Harga dan stok belum diumumkan.</p>${arrow('Kembali ke katalog','/katalog')}</div></section>
+<section class="wrap section">${sectionHead('Katalog ALAN','Model lain dari ALAN')}${grid(products.filter(item=>item!==p && (item.type===p.type||item.fabric===p.fabric)).concat(products.filter(item=>item!==p&&item.type!==p.type&&item.fabric!==p.fabric)).slice(0,3))}</section>`};
 }
 
 export function journal(g) {

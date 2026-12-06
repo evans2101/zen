@@ -2,34 +2,37 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { collections, guides, materials, products } from './src/catalog.mjs';
-import { catalog, collection, home, info, infoPage, journal, layout, notFound, partner, partnerPaths, product } from './src/views.mjs';
+import { catalog, collection, directory, home, info, infoPage, journal, layout, notFound, partner, partnerPaths, product } from './src/views.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const dataDirectory=resolve(root,process.env.DATA_DIR||'data');
 const assets=new Map();
+const liveReload=process.argv.includes('--live-reload');
+const workerId=liveReload?randomUUID():null;
 const origin=process.env.SITE_URL ? new URL(process.env.SITE_URL) : null;
 if (origin && (origin.protocol!=='https:' || origin.pathname!=='/' || origin.search || origin.hash || origin.username || origin.password)) {
   throw new Error('SITE_URL harus berupa origin HTTPS domain publik.');
 }
 const publicOrigin=origin?.origin;
-const allowIndex=publicOrigin && process.env.ENABLE_INDEXING==='1';
+const allowIndex=!liveReload && publicOrigin && process.env.ENABLE_INDEXING==='1';
 
 const descriptions={
   '/style.css':'text/css; charset=utf-8',
   '/logo.svg':'image/svg+xml',
   '/icon.svg':'image/svg+xml',
-  ...Object.fromEntries(['hero','hero-small',...products.map(p=>p.image)].map(name=>['/images/'+name+'.webp','image/webp']))
+  ...(liveReload?{'/dev-live.js':'text/javascript; charset=utf-8'}:{}),
+  ...Object.fromEntries([...new Set(['hero','hero-small','editorial','editorial-small',...products.map(p=>p.image).filter(Boolean)])].map(name=>['/images/'+name+'.webp','image/webp']))
 };
 for (const [path,type] of Object.entries(descriptions)) {
   const bytes=await readFile(root+'public'+path);
-  assets.set(path,{bytes,type  });
+  assets.set(path,{bytes,type});
 }
 
 const pages=new Map([
-  ['/',home],['/katalog',catalog],['/panduan',()=>journal()],
+  ['/',home],['/katalog',catalog],['/model-hijab',()=>directory('model')],['/bahan-hijab',()=>directory('bahan')],['/panduan',()=>journal()],
   ...Object.keys(info).map(path=>[path,()=>infoPage(path)]),
   ...[...collections,...materials].map(c=>['/'+c.slug,()=>collection(c)]),
   ...products.map(p=>['/katalog/'+p.slug,()=>product(p)]),
@@ -46,7 +49,7 @@ function response(req,res,status,content,type='text/html; charset=utf-8',headers
     const encodings=String(req.headers['accept-encoding']||'').split(',').map(entry=>entry.trim()).filter(entry=>!/(?:^|;)\s*q=0(?:\.0*)?$/.test(entry)).map(entry=>entry.split(';')[0].trim());
     headers.Vary='Accept-Encoding';
     if(encodings.includes('br')) {
-      bytes=brotliCompressSync(bytes,{params:{1:4}});
+      bytes=brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:4}});
       headers['Content-Encoding']='br';
     } else if(encodings.includes('gzip')) {
       bytes=gzipSync(bytes);
@@ -55,7 +58,7 @@ function response(req,res,status,content,type='text/html; charset=utf-8',headers
   }
   res.writeHead(status,{'Content-Type':type,'Content-Length':bytes.length,
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',
-    'Content-Security-Policy':"default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+    'Content-Security-Policy':`default-src 'self'; script-src ${liveReload?"'self'":"'none'"}; style-src 'self' 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'`,
     ...headers});
   res.end(req.method==='HEAD'?undefined:bytes);
 }
@@ -63,7 +66,7 @@ function response(req,res,status,content,type='text/html; charset=utf-8',headers
 function render(req,res,status,page,privatePage=false) {
   const headers={'Cache-Control':privatePage?'no-store':'no-cache'};
   if(!allowIndex || page.noindex) headers['X-Robots-Tag']='noindex, follow';
-  response(req,res,status,layout({...page,noindex:!allowIndex || page.noindex},publicOrigin),undefined,headers);
+  response(req,res,status,layout({...page,noindex:!allowIndex || page.noindex},publicOrigin,liveReload),undefined,headers);
 }
 
 async function apply(req,res,path,kind) {
@@ -126,8 +129,14 @@ export async function handleRequest(req,res) {
         res.writeHead(308,{Location:trimmed+url.search});return res.end();
       }
     }
+    if(liveReload&&path==='/__alan/live') {
+      res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store'});
+      if(req.method==='HEAD') return res.end();
+      res.write(`retry: 750\ndata: ${workerId}\n\n`);
+      return;
+    }
     const asset=assets.get(path);
-    if(asset) return response(req,res,200,asset.bytes,asset.type,{'Cache-Control':'public, max-age=86400'});
+    if(asset) return response(req,res,200,asset.bytes,asset.type,{'Cache-Control':liveReload?'no-store':'public, max-age=86400'});
     if(path==='/robots.txt') return response(req,res,200,allowIndex?`User-agent: *\nAllow: /\nSitemap: ${publicOrigin}/sitemap.xml\n`:'User-agent: *\nAllow: /\n','text/plain; charset=utf-8');
     if(path==='/sitemap.xml') return response(req,res,200,sitemap,'application/xml; charset=utf-8',allowIndex?{}:{'X-Robots-Tag':'noindex'});
     if(kind) {
