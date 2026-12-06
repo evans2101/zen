@@ -15,3 +15,9 @@ Untuk menjalankan server tanpa pemantauan, gunakan `npm start` di <http://localh
 - Untuk rilis publik, isi katalog dengan data aktual. Tentukan ketentuan program dan saluran tindak lanjut pendaftaran, serta sesuaikan halaman privasi.
 - Setelah domain HTTPS publik siap, jalankan dengan `SITE_URL=https://domain-anda ENABLE_INDEXING=1 npm start`. Mode ini mengaktifkan canonical, metadata sosial absolut, JSON-LD untuk Organization, WebSite, BreadcrumbList dan ItemList, serta alamat sitemap di robots.txt. Submit sitemap di Google Search Console dan Bing Webmaster Tools setelah situs bisa diakses publik.
 - Gambar tersedia lokal dalam format WebP. HTML dan CSS mendukung kompresi Brotli/gzip dan halaman tidak mengirim JavaScript aplikasi ke browser.
+
+## Deploy ke Vercel
+
+`vercel.json` meneruskan rute publik ke `api/site.mjs` dan memasukkan aset `public/` ke paket fungsi. Gunakan direktori root repositori dan preset **Other**. Konfigurasi ini memakai renderer yang sama dengan server lokal. Untuk indexing produksi, set `SITE_URL` ke origin HTTPS situs dan `ENABLE_INDEXING=1` pada environment Production.
+
+Halaman kemitraan tersedia di Vercel. Form pendaftaran lokal tetap menggunakan berkas JSON. Form produksi perlu penyimpanan persisten sebelum menerima pendaftaran.

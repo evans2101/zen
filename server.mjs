@@ -12,11 +12,18 @@ const dataDirectory=resolve(root,process.env.DATA_DIR||'data');
 const assets=new Map();
 const liveReload=process.argv.includes('--live-reload');
 const workerId=liveReload?randomUUID():null;
-const origin=process.env.SITE_URL ? new URL(process.env.SITE_URL) : null;
-if (origin && (origin.protocol!=='https:' || origin.pathname!=='/' || origin.search || origin.hash || origin.username || origin.password)) {
-  throw new Error('SITE_URL harus berupa origin HTTPS domain publik.');
+function siteOrigin(value) {
+  if(!value) return undefined;
+  try {
+    const origin=new URL(value);
+    if(origin.protocol==='https:' && origin.pathname==='/' && !origin.search && !origin.hash && !origin.username && !origin.password) return origin.origin;
+  } catch {
+    // Public pages can still render without canonical URLs.
+  }
+  console.warn('SITE_URL diabaikan karena bukan origin HTTPS.');
 }
-const publicOrigin=origin?.origin;
+
+const publicOrigin=siteOrigin(process.env.SITE_URL);
 const allowIndex=!liveReload && publicOrigin && process.env.ENABLE_INDEXING==='1';
 
 const descriptions={
@@ -121,12 +128,15 @@ async function apply(req,res,path,kind) {
   res.end();
 }
 
-export async function handleRequest(req,res) {
+export async function handleRequest(req,res,{hosted=false,url}={}) {
   try {
-    const url=new URL(req.url,'http://localhost');
+    url??=new URL(req.url,'http://localhost');
     const path=url.pathname;
     const kind=partnerKinds.get(path);
-    if(req.method==='POST'&&kind) return await apply(req,res,path,kind);
+    if(req.method==='POST'&&kind) {
+      if(hosted) return render(req,res,503,partner(kind,{online:false}),true);
+      return await apply(req,res,path,kind);
+    }
     if(req.method!=='GET'&&req.method!=='HEAD') return response(req,res,405,'Metode tidak didukung.','text/plain; charset=utf-8',{Allow:kind?'GET, HEAD, POST':'GET, HEAD'});
     if(path.length>1 && path.endsWith('/') && !path.startsWith('//')) {
       const trimmed=path.replace(/\/+$/,'');
@@ -134,7 +144,7 @@ export async function handleRequest(req,res) {
         res.writeHead(308,{Location:trimmed+url.search});return res.end();
       }
     }
-    if(liveReload&&path==='/__alan/live') {
+    if(!hosted&&liveReload&&path==='/__alan/live') {
       res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store'});
       if(req.method==='HEAD') return res.end();
       res.write(`retry: 750\ndata: ${workerId}\n\n`);
@@ -150,12 +160,13 @@ export async function handleRequest(req,res) {
     if(kind) {
       const id=url.searchParams.get('diterima');
       let success=false;
-      if(id&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id)) {
+      if(!hosted&&id&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id)) {
         success=await access(resolve(dataDirectory,kind+'-'+id+'.json')).then(()=>true,()=>false);
       }
-      return render(req,res,200,partner(kind,{success}),Boolean(id));
+      return render(req,res,200,partner(kind,{success,online:!hosted}),Boolean(id));
     }
     const page=pages.get(path);
+    if(hosted&&path==='/privasi') return render(req,res,200,infoPage(path,{hosted}),true);
     return page?render(req,res,200,page(url.searchParams)):render(req,res,404,notFound);
   } catch(error) {
     console.error(error);
