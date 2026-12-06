@@ -62,7 +62,7 @@ const modelOptions = [
 ];
 
 collections.push(...modelOptions.map(([type,slug,description,tip])=>({
-  type,slug,title:type.startsWith('Hijab')?type:type+' Hijab',description,tip
+  type,slug,title:type==='Ciput'?'Ciput Hijab':/^(Hijab|Khimar|French Khimar|Layered Khimar|Pashmina|Segi Empat)/.test(type)?type:'Hijab '+type,description,tip
 })));
 
 const fabricOptions = [

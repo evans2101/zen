@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -30,6 +30,11 @@ for (const [path,type] of Object.entries(descriptions)) {
   const bytes=await readFile(root+'public'+path);
   assets.set(path,{bytes,type});
 }
+
+const stylesheet=assets.get('/style.css');
+const stylesheetHash=createHash('sha256').update(stylesheet.bytes).digest('hex').slice(0,16);
+const stylesheetPath='/style.'+stylesheetHash+'.css';
+assets.set(stylesheetPath,stylesheet);
 
 const pages=new Map([
   ['/',home],['/katalog',catalog],['/model-hijab',()=>directory('model')],['/bahan-hijab',()=>directory('bahan')],['/panduan',()=>journal()],
@@ -66,7 +71,7 @@ function response(req,res,status,content,type='text/html; charset=utf-8',headers
 function render(req,res,status,page,privatePage=false) {
   const headers={'Cache-Control':privatePage?'no-store':'no-cache'};
   if(!allowIndex || page.noindex) headers['X-Robots-Tag']='noindex, follow';
-  response(req,res,status,layout({...page,noindex:!allowIndex || page.noindex},publicOrigin,liveReload),undefined,headers);
+  response(req,res,status,layout({...page,noindex:!allowIndex || page.noindex},{origin:publicOrigin,liveReload,stylesheetPath}),undefined,headers);
 }
 
 async function apply(req,res,path,kind) {
@@ -136,7 +141,10 @@ export async function handleRequest(req,res) {
       return;
     }
     const asset=assets.get(path);
-    if(asset) return response(req,res,200,asset.bytes,asset.type,{'Cache-Control':liveReload?'no-store':'public, max-age=86400'});
+    if(asset) {
+      const cacheControl=liveReload?'no-store':path===stylesheetPath?'public, max-age=31536000, immutable':path==='/style.css'?'no-cache':'public, max-age=86400';
+      return response(req,res,200,asset.bytes,asset.type,{'Cache-Control':cacheControl});
+    }
     if(path==='/robots.txt') return response(req,res,200,allowIndex?`User-agent: *\nAllow: /\nSitemap: ${publicOrigin}/sitemap.xml\n`:'User-agent: *\nAllow: /\n','text/plain; charset=utf-8');
     if(path==='/sitemap.xml') return response(req,res,200,sitemap,'application/xml; charset=utf-8',allowIndex?{}:{'X-Robots-Tag':'noindex'});
     if(kind) {
